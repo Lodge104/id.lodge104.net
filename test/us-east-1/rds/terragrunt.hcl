@@ -69,7 +69,11 @@ inputs = merge(
       }
     }
 
-    deletion_protection = true
-    skip_final_snapshot = false
+    # Safeguards (deletion protection + final snapshot) apply to prod only so
+    # dev/test can be destroyed freely.
+    deletion_protection       = local.env == "prod"
+    skip_final_snapshot       = local.env != "prod"
+    final_snapshot_identifier = local.env == "prod" ? "${local.project}-${local.env}-final" : null
+    apply_immediately         = local.env != "prod"
   }
 )

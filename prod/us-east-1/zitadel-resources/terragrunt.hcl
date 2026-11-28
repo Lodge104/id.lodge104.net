@@ -26,6 +26,8 @@ dependency "zitadel" {
     admin_pat = "mock-admin-pat-0000000000000000000000000000000000000000"
   }
   mock_outputs_allowed_terraform_commands = ["init", "validate", "plan", "destroy"]
+  # Existing state may predate the admin_pat output; fill missing keys from the mock.
+  mock_outputs_merge_strategy_with_state = "shallow"
 }
 
 terraform {
