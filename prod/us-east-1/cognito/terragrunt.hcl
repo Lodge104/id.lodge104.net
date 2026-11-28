@@ -23,11 +23,6 @@ generate "imports" {
     }
 
     import {
-      to = aws_cognito_identity_provider.apple[0]
-      id = "us-east-1_6cpPJtBG3:SignInWithApple"
-    }
-
-    import {
       to = aws_cognito_user_pool_client.this["lodge104"]
       id = "us-east-1_6cpPJtBG3/jk1ih95tn3v9rhmov1s9mortf"
     }

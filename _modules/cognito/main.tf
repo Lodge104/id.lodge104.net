@@ -162,46 +162,6 @@ resource "aws_cognito_user_pool" "this" {
 }
 
 # -----------------------------------------------------------------------------
-# Federation – Sign in with Apple
-# -----------------------------------------------------------------------------
-data "aws_secretsmanager_secret_version" "apple_private_key" {
-  count     = try(var.apple.private_key_secret_id, null) != null ? 1 : 0
-  secret_id = var.apple.private_key_secret_id
-}
-
-resource "aws_cognito_identity_provider" "apple" {
-  count = var.apple == null ? 0 : 1
-
-  user_pool_id  = aws_cognito_user_pool.this.id
-  provider_name = "SignInWithApple"
-  provider_type = "SignInWithApple"
-
-  provider_details = merge(
-    {
-      attributes_url_add_attributes = "false"
-      authorize_scopes              = var.apple.authorize_scopes
-      authorize_url                 = "https://appleid.apple.com/auth/authorize"
-      client_id                     = var.apple.client_id
-      key_id                        = var.apple.key_id
-      oidc_issuer                   = "https://appleid.apple.com"
-      team_id                       = var.apple.team_id
-      token_request_method          = "POST"
-      token_url                     = "https://appleid.apple.com/auth/token"
-    },
-    length(data.aws_secretsmanager_secret_version.apple_private_key) > 0 ? {
-      private_key = data.aws_secretsmanager_secret_version.apple_private_key[0].secret_string
-    } : {}
-  )
-
-  attribute_mapping = var.apple.attribute_mapping
-
-  # Cognito never returns private_key on read, so ignore it after creation.
-  lifecycle {
-    ignore_changes = [provider_details["private_key"]]
-  }
-}
-
-# -----------------------------------------------------------------------------
 # App clients
 # -----------------------------------------------------------------------------
 resource "aws_cognito_user_pool_client" "this" {
@@ -238,8 +198,6 @@ resource "aws_cognito_user_pool_client" "this" {
   lifecycle {
     ignore_changes = [generate_secret]
   }
-
-  depends_on = [aws_cognito_identity_provider.apple]
 }
 
 # -----------------------------------------------------------------------------

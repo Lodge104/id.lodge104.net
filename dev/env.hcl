@@ -13,12 +13,6 @@ locals {
 
   tags = {}
 
-  # Sign in with Apple requires the .p8 private key at create time and the
-  # dev return URL (https://dev.id.lodge104.net/oauth2/idpresponse) registered
-  # on the Apple Services ID. Set to the Secrets Manager secret ID holding the
-  # key to enable it, then add "SignInWithApple" to the clients below.
-  apple_private_key_secret_id = null
-  apple_enabled               = local.apple_private_key_secret_id != null
   clients = {
     lodge104 = {
       name                         = "Lodge104"

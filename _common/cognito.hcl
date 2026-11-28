@@ -52,18 +52,4 @@ locals {
     reply_to_email_address = "support@lodge104.net"
     source_arn             = "arn:aws:ses:us-east-1:423971488961:identity/support@lodge104.net"
   }
-
-  apple = {
-    client_id        = "net.lodge104.thundyid"
-    team_id          = "4KHCTD7QL8"
-    key_id           = "Q7RKCWHVAP"
-    authorize_scopes = "email name"
-    attribute_mapping = {
-      email          = "email"
-      email_verified = "email_verified"
-      family_name    = "lastName"
-      given_name     = "firstName"
-      username       = "sub"
-    }
-  }
 }

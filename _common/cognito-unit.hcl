@@ -47,9 +47,5 @@ inputs = {
   certificate_arn  = local.env_vars.certificate_arn
   domain_prefix    = local.env_vars.domain_prefix
 
-  apple = local.env_vars.apple_enabled ? merge(local.common.apple, {
-    private_key_secret_id = local.env_vars.apple_private_key_secret_id
-  }) : null
-
   clients = local.clients
 }

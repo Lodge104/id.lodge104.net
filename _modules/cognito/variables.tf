@@ -156,27 +156,6 @@ variable "managed_login_version" {
 }
 
 # -----------------------------------------------------------------------------
-# Federation
-# -----------------------------------------------------------------------------
-variable "apple" {
-  description = <<-EOT
-    Sign in with Apple configuration. Null disables the provider.
-    private_key_secret_id is the Secrets Manager secret holding the .p8
-    private key (PEM text). It is only read when set, and changes to the key
-    are ignored after creation (rotate via the secret + taint, or console).
-  EOT
-  type = object({
-    client_id             = string
-    team_id               = string
-    key_id                = string
-    authorize_scopes      = optional(string, "email name")
-    private_key_secret_id = optional(string)
-    attribute_mapping     = map(string)
-  })
-  default = null
-}
-
-# -----------------------------------------------------------------------------
 # App clients + managed login branding
 # -----------------------------------------------------------------------------
 variable "clients" {
