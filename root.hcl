@@ -1,12 +1,7 @@
 # -----------------------------------------------------------------------------
 # Root Terragrunt configuration
-# Defines remote state backend and shared provider/inputs for all modules.
-# Mirrors the structure used in Lodge104/wp.lodge104.net.
+# Defines remote state backend and shared provider for all units.
 # -----------------------------------------------------------------------------
-
-# Note: env/region locals are NOT read here because find_in_parent_folders is
-# evaluated in the root file's own directory context and cannot traverse into
-# child env/region trees. Each child module reads those files in its own locals.
 
 locals {
   project_vars = read_terragrunt_config(find_in_parent_folders("project.hcl"))
@@ -32,18 +27,16 @@ remote_state {
 }
 
 # ---------------------------------------------------------------------------
-# Provider – generated into every module directory at plan/apply time.
+# Provider – generated into every unit directory at plan/apply time.
+# Cognito custom domains require their ACM certificate in us-east-1, so
+# everything in this project lives there.
 # ---------------------------------------------------------------------------
 generate "provider" {
   path      = "provider.tf"
   if_exists = "overwrite_terragrunt"
   contents  = <<-EOF
-    terraform {
-      required_version = ">= 1.9.0"
+    provider "aws" {
+      region = "us-east-1"
     }
-
-    # Region and tags are set via the AWS_DEFAULT_REGION env var and the
-    # inputs passed by each child module's terragrunt.hcl.
-    provider "aws" {}
   EOF
 }

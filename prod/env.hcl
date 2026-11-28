@@ -1,25 +1,39 @@
 locals {
   env = "prod"
 
-  # Environment-specific network and workload sizing. dev/test/prod are
-  # exact replicas of each other (same sizing/architecture); only the env
-  # name and the resulting domain/zone differ.
-  vpc_cidr = "10.20.0.0/16"
+  user_pool_name      = "Thundy ID"
+  deletion_protection = "ACTIVE"
 
-  rds_instances = {
-    writer = { instance_class = "db.serverless" }
+  # Pre-existing resources adopted as-is (created outside Terraform before v2).
+  certificate_arn = "arn:aws:acm:us-east-1:423971488961:certificate/76629d78-fc91-4b9c-bddf-90ee64551c34" # lodge104.net + *.lodge104.net
+  sms_configuration = {
+    sns_caller_arn = "arn:aws:iam::423971488961:role/service-role/service-cognito-sms"
+    external_id    = "1632a6b6-e70c-46bf-9afc-daf387e1e933"
+  }
+  domain_prefix = "us-east-16cppjtbg3"
+
+  tags = {
+    AmazonConnectEnabled = "True"
   }
 
-  rds_scaling = {
-    min_capacity = 0
-    max_capacity = 4
-  }
+  # The prod Apple IdP already exists with its key; Terraform ignores
+  # private_key after creation, so no secret is needed to manage it.
+  apple_private_key_secret_id = null
+  apple_enabled               = true
 
-  zitadel = {
-    replica_count    = 2
-    admin_username   = "zitadel-admin"
-    admin_first_name = "Zitadel"
-    admin_last_name  = "Admin"
-    admin_email      = "admin@thundyid.lodge104.net"
+  clients = {
+    lodge104 = {
+      name                         = "Lodge104"
+      callback_urls                = ["https://lodge104.net"]
+      supported_identity_providers = ["SignInWithApple"]
+      branding_file                = "lodge104.json"
+    }
+    documentation = {
+      name                         = "Documentation"
+      callback_urls                = ["https://docs.lodge104.net/login/807d12f1-1e16-432a-b76f-2547dbf16b6e/callback"]
+      logout_urls                  = ["https://docs.lodge104.net"]
+      explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_AUTH", "ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH"]
+      supported_identity_providers = ["COGNITO", "SignInWithApple"]
+    }
   }
 }

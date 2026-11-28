@@ -1,25 +1,37 @@
 locals {
   env = "dev"
 
-  # Environment-specific network and workload sizing. dev/test/prod are
-  # exact replicas of each other (same sizing/architecture); only the env
-  # name and the resulting domain/zone differ.
-  vpc_cidr = "10.20.0.0/16"
+  user_pool_name = "Thundy ID (dev)"
 
-  rds_instances = {
-    writer = { instance_class = "db.serverless" }
-  }
+  # Dev is disposable; allow `terragrunt destroy`.
+  deletion_protection = "INACTIVE"
 
-  rds_scaling = {
-    min_capacity = 0
-    max_capacity = 4
-  }
+  # null => module creates a dedicated SMS role / ACM cert / no prefix domain.
+  certificate_arn   = null
+  sms_configuration = null
+  domain_prefix     = null
 
-  zitadel = {
-    replica_count    = 2
-    admin_username   = "zitadel-admin"
-    admin_first_name = "Zitadel"
-    admin_last_name  = "Admin"
-    admin_email      = "admin@thundyid.lodge104.net"
+  tags = {}
+
+  # Sign in with Apple requires the .p8 private key at create time and the
+  # dev return URL (https://dev.id.lodge104.net/oauth2/idpresponse) registered
+  # on the Apple Services ID. Set to the Secrets Manager secret ID holding the
+  # key to enable it, then add "SignInWithApple" to the clients below.
+  apple_private_key_secret_id = null
+  apple_enabled               = local.apple_private_key_secret_id != null
+  clients = {
+    lodge104 = {
+      name                         = "Lodge104"
+      callback_urls                = ["http://localhost:3000"]
+      supported_identity_providers = ["COGNITO"]
+      branding_file                = "lodge104.json"
+    }
+    documentation = {
+      name                         = "Documentation"
+      callback_urls                = ["http://localhost:3000/callback"]
+      logout_urls                  = ["http://localhost:3000"]
+      explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_AUTH", "ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH"]
+      supported_identity_providers = ["COGNITO"]
+    }
   }
 }

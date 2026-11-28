@@ -1,12 +1,11 @@
 locals {
   # Project-level constants shared across every environment and region.
+  # project_name also names the (pre-existing) remote state bucket.
   project_name = "net-lodge104-thundyid"
-  domain       = "lodge104.net"
 
-  # Zitadel is delegated its own hosted zone ("thundyid.lodge104.net") under
-  # the shared lodge104.net root zone, analogous to how wp.lodge104.net
-  # delegates "wp.lodge104.net" for WordPress. See global/route53-thundyid
-  # and global/route53-parent.
-  app_subdomain = "thundyid"
-  app_domain    = "thundyid.lodge104.net"
+  # Public Route53 zone that hosts every environment's managed-login domain.
+  parent_zone = "lodge104.net"
+
+  # prod serves id.lodge104.net directly; other envs serve <env>.id.lodge104.net.
+  app_domain = "id.lodge104.net"
 }
