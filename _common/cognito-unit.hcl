@@ -39,6 +39,9 @@ inputs = {
   device_configuration         = local.common.device_configuration
   schema                       = local.common.schema
   email_configuration          = local.common.email_configuration
+  slack                        = local.common.slack
+
+  secret_recovery_window_in_days = local.env_vars.secret_recovery_window_in_days
 
   sms_configuration = local.env_vars.sms_configuration
 

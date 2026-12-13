@@ -162,6 +162,61 @@ resource "aws_cognito_user_pool" "this" {
 }
 
 # -----------------------------------------------------------------------------
+# Federated sign-in: Slack ("Sign in with Slack", OpenID Connect)
+# -----------------------------------------------------------------------------
+# Empty container only -- the Slack app's credentials are entered manually
+# (console/CLI) so they never live in HCL. Terraform does not manage the secret
+# version. Expected value: JSON {"client_id":"...","client_secret":"..."}
+resource "aws_secretsmanager_secret" "slack" {
+  count = var.slack == null ? 0 : 1
+
+  name                    = "${var.name_prefix}/idp/slack"
+  description             = "Slack app OAuth credentials for Cognito. JSON: {\"client_id\":\"...\",\"client_secret\":\"...\"}"
+  recovery_window_in_days = var.secret_recovery_window_in_days
+  tags                    = var.tags
+}
+
+# Reads the manually entered value. Fails until a value has been stored, so on
+# a first run apply the secret alone:
+#   terragrunt apply -target='aws_secretsmanager_secret.slack'
+data "aws_secretsmanager_secret_version" "slack" {
+  count = var.slack == null ? 0 : 1
+
+  secret_id = aws_secretsmanager_secret.slack[0].id
+}
+
+locals {
+  slack_credentials = var.slack == null ? null : jsondecode(data.aws_secretsmanager_secret_version.slack[0].secret_string)
+}
+
+# Cognito has no native Slack type; Slack is a standard OIDC provider
+# (discovery document at https://slack.com/.well-known/openid-configuration).
+resource "aws_cognito_identity_provider" "slack" {
+  count = var.slack == null ? 0 : 1
+
+  user_pool_id  = aws_cognito_user_pool.this.id
+  provider_name = "Slack"
+  provider_type = "OIDC"
+
+  provider_details = {
+    client_id                 = local.slack_credentials.client_id
+    client_secret             = local.slack_credentials.client_secret
+    oidc_issuer               = "https://slack.com"
+    authorize_scopes          = var.slack.authorize_scopes
+    attributes_request_method = "GET"
+  }
+
+  attribute_mapping = var.slack.attribute_mapping
+
+  # Cognito never returns the client secret on read. To rotate it, update the
+  # secret and run:
+  #   terragrunt apply -replace='aws_cognito_identity_provider.slack[0]'
+  lifecycle {
+    ignore_changes = [provider_details["client_secret"]]
+  }
+}
+
+# -----------------------------------------------------------------------------
 # App clients
 # -----------------------------------------------------------------------------
 resource "aws_cognito_user_pool_client" "this" {
@@ -198,6 +253,8 @@ resource "aws_cognito_user_pool_client" "this" {
   lifecycle {
     ignore_changes = [generate_secret]
   }
+
+  depends_on = [aws_cognito_identity_provider.slack]
 }
 
 # -----------------------------------------------------------------------------

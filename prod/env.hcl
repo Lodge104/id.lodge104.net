@@ -16,20 +16,22 @@ locals {
     AmazonConnectEnabled = "True"
   }
 
+  secret_recovery_window_in_days = 30
 
   clients = {
     lodge104 = {
       name                         = "Lodge104"
       callback_urls                = ["https://lodge104.net"]
-      supported_identity_providers = ["COGNITO"]
+      explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH"]
+      supported_identity_providers = ["Slack"]
       branding_file                = "lodge104.json"
     }
     documentation = {
       name                         = "Documentation"
       callback_urls                = ["https://docs.lodge104.net/login/807d12f1-1e16-432a-b76f-2547dbf16b6e/callback"]
       logout_urls                  = ["https://docs.lodge104.net"]
-      explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_AUTH", "ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH"]
-      supported_identity_providers = ["COGNITO"]
+      explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH"]
+      supported_identity_providers = ["Slack"]
     }
   }
 }

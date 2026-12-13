@@ -52,4 +52,18 @@ locals {
     reply_to_email_address = "support@lodge104.net"
     source_arn             = "arn:aws:ses:us-east-1:423971488961:identity/support@lodge104.net"
   }
+
+  # Sign in with Slack (OIDC). Claims: https://api.slack.com/authentication/sign-in-with-slack
+  slack = {
+    authorize_scopes = "openid email profile"
+    attribute_mapping = {
+      email          = "email"
+      email_verified = "email_verified"
+      family_name    = "family_name"
+      given_name     = "given_name"
+      name           = "name"
+      picture        = "picture"
+      username       = "sub"
+    }
+  }
 }

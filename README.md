@@ -21,6 +21,9 @@ v1 of this repo (Zitadel on EKS) has been removed. It is still in git history
   and `schema` is ignored after creation because Cognito schema is immutable.
 - **SMS**: prod reuses the existing `service-cognito-sms` role. Dev gets its
   own IAM role.
+- **Slack-only sign-in**: the `Lodge104` and `Documentation` clients accept
+  Slack (OIDC) only. Local Cognito sign-in flows are disabled; refresh-token
+  auth remains enabled for federated sessions.
 - **App clients** (`Lodge104`, `Documentation`). Each client has its own
   managed-login branding. Lodge104's branding settings live in
   `_common/branding/lodge104.json`.
@@ -57,16 +60,48 @@ terragrunt apply
 
 ### Prod import
 
-The prod unit generates `import` blocks that adopt the existing pool, both
-clients, their branding, both domains, and the `id.lodge104.net`
-alias record. The first `terragrunt apply` only writes state:
+The prod pool, both clients, their branding, both domains, and the
+`id.lodge104.net` alias record have already been imported. The import blocks
+remain as no-ops for those resources.
 
-```
-Plan: 8 to import, 0 to add, 0 to change, 0 to destroy.
+## Slack sign-in setup
+
+Sign-in is **Slack only** (no local Cognito login and no other social
+providers). Slack is configured as an OIDC identity provider using
+[Sign in with Slack](https://api.slack.com/authentication/sign-in-with-slack)
+(`https://slack.com`). Terraform creates one **empty** Secrets Manager secret
+per env (already created in dev and prod). Fill it in by hand; it is never
+stored in HCL, and Terraform doesn't manage the secret version.
+
+| Secret                                  | Value                                                |
+| --------------------------------------- | ---------------------------------------------------- |
+| `net-lodge104-thundyid-<env>/idp/slack` | JSON: `{"client_id": "...", "client_secret": "..."}` |
+
+```sh
+aws secretsmanager put-secret-value \
+  --secret-id net-lodge104-thundyid-prod/idp/slack \
+  --secret-string file://slack.json
 ```
 
-Import blocks are no-ops once the resources are in state. You can delete the
-`generate "imports"` block afterwards.
+In the Slack app (api.slack.com/apps), enable **Sign in with Slack** and add
+the Cognito redirect URL for each env:
+`https://id.lodge104.net/oauth2/idpresponse` and
+`https://dev.id.lodge104.net/oauth2/idpresponse`. Use a separate Slack app per
+env if you want dev credentials kept apart from prod.
+
+To restrict sign-in to the Lodge104 workspace, install the Slack app only in
+that workspace and keep it non-distributed. Sign-ins from other workspaces
+are not rejected by Cognito itself, so also keep the pool admin-created-only
+(`allow_admin_create_user_only`) as it is today.
+
+Until the secret has a value, a full `terragrunt plan` fails at its data
+source. Once it's filled in, plan and apply as usual. To rotate the client
+secret, update the secret and run
+`terragrunt apply -replace='aws_cognito_identity_provider.slack[0]'`, since
+Cognito never returns it on read.
+
+New environments need the secret created first:
+`terragrunt apply -target='aws_secretsmanager_secret.slack'`.
 
 ## Not managed here
 

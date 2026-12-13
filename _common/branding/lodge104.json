@@ -419,10 +419,6 @@
         [
           {
             "type": "FEDERATED"
-          },
-          {
-            "display": "INPUT",
-            "type": "USERNAME_PASSWORD"
           }
         ]
       ]

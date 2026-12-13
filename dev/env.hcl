@@ -13,19 +13,23 @@ locals {
 
   tags = {}
 
+  # Dev is disposable: delete the Slack credentials secret immediately on destroy.
+  secret_recovery_window_in_days = 0
+
   clients = {
     lodge104 = {
       name                         = "Lodge104"
       callback_urls                = ["http://localhost:3000"]
-      supported_identity_providers = ["COGNITO"]
+      explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH"]
+      supported_identity_providers = ["Slack"]
       branding_file                = "lodge104.json"
     }
     documentation = {
       name                         = "Documentation"
       callback_urls                = ["http://localhost:3000/callback"]
       logout_urls                  = ["http://localhost:3000"]
-      explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_AUTH", "ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH"]
-      supported_identity_providers = ["COGNITO"]
+      explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH"]
+      supported_identity_providers = ["Slack"]
     }
   }
 }

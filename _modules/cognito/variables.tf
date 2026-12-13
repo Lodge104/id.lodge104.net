@@ -110,6 +110,26 @@ variable "tags" {
   default = {}
 }
 
+variable "slack" {
+  description = <<-EOT
+    Slack ("Sign in with Slack", OIDC) federation. Null disables it. The module
+    creates an empty Secrets Manager secret (<name_prefix>/idp/slack); fill it
+    in manually with JSON {"client_id": "...", "client_secret": "..."} before
+    the identity provider can be applied.
+  EOT
+  type = object({
+    authorize_scopes  = optional(string, "openid email profile")
+    attribute_mapping = map(string)
+  })
+  default = null
+}
+
+variable "secret_recovery_window_in_days" {
+  description = "Recovery window for the Slack credentials secret (0 = delete immediately, for disposable envs)."
+  type        = number
+  default     = 30
+}
+
 # -----------------------------------------------------------------------------
 # SMS (MFA / account recovery)
 # -----------------------------------------------------------------------------
@@ -171,8 +191,8 @@ variable "clients" {
     logout_urls                                   = optional(list(string), [])
     allowed_oauth_flows                           = optional(list(string), ["code"])
     allowed_oauth_scopes                          = optional(list(string), ["email", "openid", "phone", "profile"])
-    explicit_auth_flows                           = optional(list(string), ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_AUTH"])
-    supported_identity_providers                  = optional(list(string), ["COGNITO"])
+    explicit_auth_flows                           = optional(list(string), ["ALLOW_REFRESH_TOKEN_AUTH"])
+    supported_identity_providers                  = optional(list(string), ["Slack"])
     access_token_validity                         = optional(number, 60)
     id_token_validity                             = optional(number, 60)
     refresh_token_validity                        = optional(number, 5)
