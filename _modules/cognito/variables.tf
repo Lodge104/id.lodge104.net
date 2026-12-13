@@ -116,12 +116,22 @@ variable "slack" {
     creates an empty Secrets Manager secret (<name_prefix>/idp/slack); fill it
     in manually with JSON {"client_id": "...", "client_secret": "..."} before
     the identity provider can be applied.
+
+    allowed_team_id is the Slack workspace ID (starts with "T") that is allowed
+    to sign in. A pre sign-up Lambda rejects any other workspace; the pool must
+    also declare a mutable custom attribute named slack_team_id.
   EOT
   type = object({
+    allowed_team_id   = string
     authorize_scopes  = optional(string, "openid email profile")
     attribute_mapping = map(string)
   })
   default = null
+
+  validation {
+    condition     = var.slack == null ? true : can(regex("^T[A-Z0-9]{7,}$", var.slack.allowed_team_id))
+    error_message = "slack.allowed_team_id must be your Slack workspace ID (starts with T, e.g. T0123ABC456). Set it in _common/cognito.hcl."
+  }
 }
 
 variable "secret_recovery_window_in_days" {

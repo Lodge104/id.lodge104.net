@@ -32,8 +32,10 @@ locals {
     device_only_remembered_on_user_prompt = true
   }
 
-  # Standard attributes are implicit; only the required email attribute is
-  # declared (matching the live pool). Schema is immutable after creation.
+  # Standard attributes are implicit; the required email attribute matches the
+  # live pool. slack_team_id (custom:slack_team_id) holds the Slack workspace ID
+  # for the sign-in restriction; custom attributes can be added but never
+  # changed or removed.
   schema = [
     {
       name                = "email"
@@ -41,6 +43,13 @@ locals {
       required            = true
       string_min_length   = "0"
       string_max_length   = "2048"
+    },
+    {
+      name                = "slack_team_id"
+      attribute_data_type = "String"
+      mutable             = true
+      string_min_length   = "1"
+      string_max_length   = "32"
     },
   ]
 
@@ -55,6 +64,8 @@ locals {
 
   # Sign in with Slack (OIDC). Claims: https://api.slack.com/authentication/sign-in-with-slack
   slack = {
+    # Slack workspace ID (T...) allowed to sign in: lodge104.slack.com.
+    allowed_team_id  = "T087CD7RP"
     authorize_scopes = "openid email profile"
     attribute_mapping = {
       email          = "email"

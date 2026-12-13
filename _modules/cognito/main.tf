@@ -133,6 +133,13 @@ resource "aws_cognito_user_pool" "this" {
     default_email_option = var.default_email_option
   }
 
+  dynamic "lambda_config" {
+    for_each = var.slack == null ? [] : [1]
+    content {
+      pre_sign_up = aws_lambda_function.pre_sign_up[0].arn
+    }
+  }
+
   dynamic "schema" {
     for_each = var.schema
     content {
@@ -154,11 +161,78 @@ resource "aws_cognito_user_pool" "this" {
 
   # Cognito does not allow modifying schema attributes after creation; any
   # change here would otherwise force a destroy/recreate of the pool (and
-  # every user in it).
+  # every user in it). The imported prod pool also reports ~20 built-in
+  # attributes that the config deliberately doesn't list. Consequence: schema
+  # edits never apply to an existing pool -- custom attributes must be added
+  # with `aws cognito-idp add-custom-attributes` (see README).
   lifecycle {
     prevent_destroy = true
     ignore_changes  = [schema]
   }
+}
+
+# -----------------------------------------------------------------------------
+# Workspace restriction: pre sign-up Lambda
+# -----------------------------------------------------------------------------
+data "archive_file" "pre_sign_up" {
+  count = var.slack == null ? 0 : 1
+
+  type        = "zip"
+  source_file = "${path.module}/lambda/pre_sign_up.py"
+  output_path = "${path.module}/lambda/pre_sign_up.zip"
+}
+
+resource "aws_iam_role" "pre_sign_up" {
+  count = var.slack == null ? 0 : 1
+
+  name = "${var.name_prefix}-cognito-pre-sign-up"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy_attachment" "pre_sign_up_logs" {
+  count = var.slack == null ? 0 : 1
+
+  role       = aws_iam_role.pre_sign_up[0].name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+resource "aws_lambda_function" "pre_sign_up" {
+  count = var.slack == null ? 0 : 1
+
+  function_name    = "${var.name_prefix}-cognito-pre-sign-up"
+  role             = aws_iam_role.pre_sign_up[0].arn
+  handler          = "pre_sign_up.handler"
+  runtime          = "python3.12"
+  filename         = data.archive_file.pre_sign_up[0].output_path
+  source_code_hash = data.archive_file.pre_sign_up[0].output_base64sha256
+  timeout          = 5
+  tags             = var.tags
+
+  environment {
+    variables = {
+      ALLOWED_SLACK_TEAM_ID = var.slack.allowed_team_id
+    }
+  }
+
+  depends_on = [aws_iam_role_policy_attachment.pre_sign_up_logs]
+}
+
+resource "aws_lambda_permission" "cognito_pre_sign_up" {
+  count = var.slack == null ? 0 : 1
+
+  statement_id  = "AllowCognitoInvoke"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.pre_sign_up[0].function_name
+  principal     = "cognito-idp.amazonaws.com"
+  source_arn    = aws_cognito_user_pool.this.arn
 }
 
 # -----------------------------------------------------------------------------
@@ -206,7 +280,9 @@ resource "aws_cognito_identity_provider" "slack" {
     attributes_request_method = "GET"
   }
 
-  attribute_mapping = var.slack.attribute_mapping
+  attribute_mapping = merge(var.slack.attribute_mapping, {
+    "custom:slack_team_id" = "https://slack.com/team_id"
+  })
 
   # Cognito never returns the client secret on read. To rotate it, update the
   # secret and run:

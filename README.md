@@ -94,6 +94,40 @@ that workspace and keep it non-distributed. Sign-ins from other workspaces
 are not rejected by Cognito itself, so also keep the pool admin-created-only
 (`allow_admin_create_user_only`) as it is today.
 
+### Workspace restriction
+
+Only one Slack workspace may sign in. The Slack provider maps Slack's
+`https://slack.com/team_id` claim to the `custom:slack_team_id` attribute, and
+a pre sign-up Lambda (`_modules/cognito/lambda/pre_sign_up.py`) rejects any
+federated sign-in from another workspace. Set the allowed workspace ID in
+`_common/cognito.hcl` (`slack.allowed_team_id`, starts with `T`); planning fails
+until it's set.
+
+Limits to know about:
+
+- The check runs only when a federated user is first created, so users that
+  already exist in the pool are not re-checked.
+- Admin-created local users are not subject to it.
+- Cognito pool schemas can't be changed after creation, and this module ignores
+  schema changes. Dev gets `custom:slack_team_id` on creation. For the existing
+  prod pool, add it once (additive and permanent) before applying:
+
+  ```sh
+  aws cognito-idp add-custom-attributes \
+    --user-pool-id us-east-1_6cpPJtBG3 \
+    --custom-attributes Name=slack_team_id,AttributeDataType=String,Mutable=true,StringAttributeConstraints={MinLength=1,MaxLength=32}
+  ```
+
+### PKCE
+
+The Slack app has PKCE enabled. Nothing in this repo implements it for the
+Slack leg: the Cognito identity provider resource has no PKCE setting, and
+Cognito's docs don't say it sends a `code_challenge` to external OIDC
+providers. Slack documents PKCE arguments as optional once enabled, so the
+plain code + client secret exchange Cognito performs should still work. Treat
+that as unverified until a dev sign-in succeeds. Note PKCE on your own apps
+talking to Cognito is separate and supported by Cognito's authorize endpoint.
+
 Until the secret has a value, a full `terragrunt plan` fails at its data
 source. Once it's filled in, plan and apply as usual. To rotate the client
 secret, update the secret and run
