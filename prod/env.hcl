@@ -26,9 +26,12 @@ locals {
   secret_recovery_window_in_days = 30
 
   clients = {
-    lodge104 = {
-      name                         = "Lodge104"
-      callback_urls                = ["https://lodge104.net"]
+    # Server-side web app: confidential client with a secret, authorization
+    # code flow. Reuses the Lodge104 managed-login branding.
+    support = {
+      name                         = "Support"
+      generate_secret              = true
+      callback_urls                = ["https://support.lodge104.net/api/auth/oauth2"]
       explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH"]
       supported_identity_providers = ["Slack"]
       branding_file                = "lodge104.json"
@@ -37,6 +40,15 @@ locals {
       name                         = "Documentation"
       callback_urls                = ["https://docs.lodge104.net/login/807d12f1-1e16-432a-b76f-2547dbf16b6e/callback"]
       logout_urls                  = ["https://docs.lodge104.net"]
+      explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH"]
+      supported_identity_providers = ["Slack"]
+    }
+    # Traditional (server-side) web app: confidential client with a secret,
+    # authorization code flow. Uses Cognito-provided managed login branding.
+    wordpress = {
+      name                         = "WordPress"
+      generate_secret              = true
+      callback_urls                = ["https://lodge104.net/wp-admin/admin-ajax.php?action=openid-connect-authorize"]
       explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH"]
       supported_identity_providers = ["Slack"]
     }

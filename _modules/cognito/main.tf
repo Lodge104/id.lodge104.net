@@ -293,6 +293,10 @@ resource "aws_cognito_identity_provider" "slack" {
     oidc_issuer               = "https://slack.com"
     authorize_scopes          = var.slack.authorize_scopes
     attributes_request_method = "GET"
+
+    # Cognito sets this itself on OIDC providers; declaring it avoids a
+    # perpetual diff that would try to remove it.
+    attributes_url_add_attributes = "false"
   }
 
   attribute_mapping = merge(var.slack.attribute_mapping, {

@@ -17,9 +17,10 @@ locals {
   secret_recovery_window_in_days = 0
 
   clients = {
-    lodge104 = {
-      name                         = "Lodge104"
-      callback_urls                = ["http://localhost:3000"]
+    support = {
+      name                         = "Support"
+      generate_secret              = true
+      callback_urls                = ["http://localhost:3000/api/auth/oauth2"]
       explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH"]
       supported_identity_providers = ["Slack"]
       branding_file                = "lodge104.json"
