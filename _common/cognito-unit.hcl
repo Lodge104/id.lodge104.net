@@ -23,10 +23,11 @@ terraform {
 }
 
 inputs = {
-  name                = local.env_vars.user_pool_name
-  name_prefix         = "${local.project_vars.project_name}-${local.env}"
-  deletion_protection = local.env_vars.deletion_protection
-  tags                = local.env_vars.tags
+  name                  = local.env_vars.user_pool_name
+  existing_user_pool_id = try(local.env_vars.existing_user_pool_id, null)
+  name_prefix           = "${local.project_vars.project_name}-${local.env}"
+  deletion_protection   = local.env_vars.deletion_protection
+  tags                  = local.env_vars.tags
 
   user_pool_tier               = local.common.user_pool_tier
   mfa_configuration            = local.common.mfa_configuration

@@ -1,14 +1,14 @@
 output "user_pool_id" {
-  value = aws_cognito_user_pool.this.id
+  value = local.user_pool_id
 }
 
 output "user_pool_arn" {
-  value = aws_cognito_user_pool.this.arn
+  value = local.user_pool_arn
 }
 
 output "issuer_url" {
   description = "OIDC issuer URL."
-  value       = "https://${aws_cognito_user_pool.this.endpoint}"
+  value       = "https://${local.user_pool_url}"
 }
 
 output "custom_domain" {

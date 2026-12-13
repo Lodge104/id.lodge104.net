@@ -8,20 +8,15 @@ include "cognito" {
 }
 
 # -----------------------------------------------------------------------------
-# One-time adoption of the pre-existing prod user pool (created via console
-# before v2). Terraform import blocks are idempotent: once these addresses
-# are in state they are no-ops, so they can stay here safely. Remove them
-# after the first successful apply if you prefer.
+# One-time adoption of the pre-existing prod resources (created via console
+# before v2). The user pool itself is intentionally NOT imported: see
+# existing_user_pool_id in prod/env.hcl. Import blocks are idempotent: once
+# these addresses are in state they are no-ops.
 # -----------------------------------------------------------------------------
 generate "imports" {
   path      = "imports.tf"
   if_exists = "overwrite_terragrunt"
   contents  = <<-EOF
-    import {
-      to = aws_cognito_user_pool.this
-      id = "us-east-1_6cpPJtBG3"
-    }
-
     import {
       to = aws_cognito_user_pool_client.this["lodge104"]
       id = "us-east-1_6cpPJtBG3/jk1ih95tn3v9rhmov1s9mortf"

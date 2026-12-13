@@ -7,11 +7,19 @@ data "aws_route53_zone" "parent" {
 }
 
 locals {
-  create_sms_role = var.sms_configuration == null
+  # When existing_user_pool_id is set the pool is NOT managed here (prod: its
+  # customer-managed multi-region KMS key can't be expressed by the AWS
+  # provider, so any pool update fails). Everything else attaches to it by ID.
+  manage_pool   = var.existing_user_pool_id == null
+  user_pool_id  = local.manage_pool ? aws_cognito_user_pool.this[0].id : var.existing_user_pool_id
+  user_pool_arn = local.manage_pool ? aws_cognito_user_pool.this[0].arn : "arn:aws:cognito-idp:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:userpool/${var.existing_user_pool_id}"
+  user_pool_url = local.manage_pool ? aws_cognito_user_pool.this[0].endpoint : "cognito-idp.${data.aws_region.current.region}.amazonaws.com/${var.existing_user_pool_id}"
+
+  create_sms_role = local.manage_pool && var.sms_configuration == null
   create_cert     = var.certificate_arn == null
 
-  sms_external_id = local.create_sms_role ? "${var.name_prefix}-cognito-sms" : var.sms_configuration.external_id
-  sms_caller_arn  = local.create_sms_role ? aws_iam_role.sms[0].arn : var.sms_configuration.sns_caller_arn
+  sms_external_id = local.create_sms_role ? "${var.name_prefix}-cognito-sms" : try(var.sms_configuration.external_id, null)
+  sms_caller_arn  = local.create_sms_role ? aws_iam_role.sms[0].arn : try(var.sms_configuration.sns_caller_arn, null)
 
   certificate_arn = local.create_cert ? aws_acm_certificate_validation.this[0].certificate_arn : var.certificate_arn
 }
@@ -56,9 +64,16 @@ resource "aws_iam_role_policy" "sms" {
 }
 
 # -----------------------------------------------------------------------------
-# User pool
+# User pool (skipped when existing_user_pool_id is set)
 # -----------------------------------------------------------------------------
+moved {
+  from = aws_cognito_user_pool.this
+  to   = aws_cognito_user_pool.this[0]
+}
+
 resource "aws_cognito_user_pool" "this" {
+  count = local.manage_pool ? 1 : 0
+
   name                     = var.name
   deletion_protection      = var.deletion_protection
   user_pool_tier           = var.user_pool_tier
@@ -232,7 +247,7 @@ resource "aws_lambda_permission" "cognito_pre_sign_up" {
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.pre_sign_up[0].function_name
   principal     = "cognito-idp.amazonaws.com"
-  source_arn    = aws_cognito_user_pool.this.arn
+  source_arn    = local.user_pool_arn
 }
 
 # -----------------------------------------------------------------------------
@@ -268,7 +283,7 @@ locals {
 resource "aws_cognito_identity_provider" "slack" {
   count = var.slack == null ? 0 : 1
 
-  user_pool_id  = aws_cognito_user_pool.this.id
+  user_pool_id  = local.user_pool_id
   provider_name = "Slack"
   provider_type = "OIDC"
 
@@ -298,7 +313,7 @@ resource "aws_cognito_identity_provider" "slack" {
 resource "aws_cognito_user_pool_client" "this" {
   for_each = var.clients
 
-  user_pool_id = aws_cognito_user_pool.this.id
+  user_pool_id = local.user_pool_id
   name         = each.value.name
 
   generate_secret                               = each.value.generate_secret
@@ -339,7 +354,7 @@ resource "aws_cognito_user_pool_client" "this" {
 resource "aws_cognito_managed_login_branding" "this" {
   for_each = var.clients
 
-  user_pool_id = aws_cognito_user_pool.this.id
+  user_pool_id = local.user_pool_id
   client_id    = aws_cognito_user_pool_client.this[each.key].id
 
   settings                    = each.value.branding_settings == null ? null : jsonencode(jsondecode(each.value.branding_settings))
@@ -353,7 +368,7 @@ resource "aws_cognito_user_pool_domain" "prefix" {
   count = var.domain_prefix == null ? 0 : 1
 
   domain                = var.domain_prefix
-  user_pool_id          = aws_cognito_user_pool.this.id
+  user_pool_id          = local.user_pool_id
   managed_login_version = var.managed_login_version
 }
 
@@ -392,7 +407,7 @@ resource "aws_acm_certificate_validation" "this" {
 resource "aws_cognito_user_pool_domain" "custom" {
   domain                = var.custom_domain
   certificate_arn       = local.certificate_arn
-  user_pool_id          = aws_cognito_user_pool.this.id
+  user_pool_id          = local.user_pool_id
   managed_login_version = var.managed_login_version
 }
 

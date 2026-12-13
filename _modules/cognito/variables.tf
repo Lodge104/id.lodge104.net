@@ -11,6 +11,19 @@ variable "name_prefix" {
   type        = string
 }
 
+variable "existing_user_pool_id" {
+  description = <<-EOT
+    ID of a user pool that already exists and is NOT managed by this module.
+    Leave null to create and manage the pool. Used for prod, whose pool uses a
+    customer-managed multi-region KMS key that the AWS provider can't express
+    (updating it through Terraform fails). When set, the pool-level settings
+    below (password policy, MFA, schema, Lambda trigger, ...) are ignored; they
+    must be changed with the AWS CLI/console.
+  EOT
+  type        = string
+  default     = null
+}
+
 variable "deletion_protection" {
   description = "ACTIVE or INACTIVE."
   type        = string

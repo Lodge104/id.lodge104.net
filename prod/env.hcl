@@ -4,6 +4,13 @@ locals {
   user_pool_name      = "Thundy ID"
   deletion_protection = "ACTIVE"
 
+  # Prod's pool is NOT managed by Terraform: it encrypts with a customer-managed
+  # multi-region KMS key that the AWS provider can't set, so every pool update
+  # fails with "Using an AWS owned KMS key is not supported". Terraform manages
+  # everything attached to the pool (clients, branding, domain, Slack IdP,
+  # Lambda) by ID. Change pool settings with the AWS CLI/console.
+  existing_user_pool_id = "us-east-1_6cpPJtBG3"
+
   # Pre-existing resources adopted as-is (created outside Terraform before v2).
   certificate_arn = "arn:aws:acm:us-east-1:423971488961:certificate/76629d78-fc91-4b9c-bddf-90ee64551c34" # lodge104.net + *.lodge104.net
   sms_configuration = {
