@@ -147,21 +147,6 @@ variable "slack_group_sync" {
   default = null
 }
 
-variable "groups" {
-  description = <<-EOT
-    Cognito user pool groups keyed by a stable identifier. Members of any group
-    receive the `cognito:groups` claim in their ID tokens automatically, so
-    downstream apps (e.g. the docs.lodge104.net Wiki.js app) can authorize on
-    group membership without a custom token-generation Lambda.
-  EOT
-  type = map(object({
-    name        = string
-    description = optional(string)
-    precedence  = optional(number)
-  }))
-  default = {}
-}
-
 variable "slack" {
   description = <<-EOT
     Slack ("Sign in with Slack", OIDC) federation. Null disables it. The module

@@ -415,20 +415,6 @@ resource "aws_cognito_identity_provider" "slack" {
 }
 
 # -----------------------------------------------------------------------------
-# User pool groups
-# -----------------------------------------------------------------------------
-# Group membership is emitted automatically as the `cognito:groups` claim in
-# ID tokens, so no pre token generation Lambda is needed.
-resource "aws_cognito_user_group" "this" {
-  for_each = var.groups
-
-  user_pool_id = local.user_pool_id
-  name         = each.value.name
-  description  = each.value.description
-  precedence   = each.value.precedence
-}
-
-# -----------------------------------------------------------------------------
 # App clients
 # -----------------------------------------------------------------------------
 resource "aws_cognito_user_pool_client" "this" {
