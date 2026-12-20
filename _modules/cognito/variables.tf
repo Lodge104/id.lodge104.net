@@ -151,14 +151,17 @@ variable "wikijs_group_sync" {
   description = <<-EOT
     One-way sync of Cognito groups into Wiki.js groups. The API key is read
     from a Secrets Manager secret with {"api_url": "...", "api_key": "..."}.
-    New groups copy permissions/rules from the Group Manager template group.
-    Membership is left to the Wiki.js OIDC strategy, which maps the
-    cognito:groups claim. Null disables the sync.
+    New groups copy permissions/rules from the template group; sync-managed
+    groups get refreshed when the template changes. Groups in
+    protected_groups (e.g. admins) are never modified or deleted. Membership
+    is left to the Wiki.js OIDC strategy, which maps the cognito:groups claim.
+    Null disables the sync.
   EOT
   type = object({
     secret_id           = string
     schedule_expression = optional(string, "rate(15 minutes)")
     template_group_name = optional(string, "Group Manager")
+    protected_groups    = optional(list(string), [])
   })
   default = null
 }

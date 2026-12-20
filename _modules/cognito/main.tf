@@ -742,6 +742,7 @@ resource "aws_lambda_function" "sync_wikijs_groups" {
       WIKIJS_SECRET_ID    = var.wikijs_group_sync.secret_id
       USER_POOL_ID        = local.user_pool_id
       TEMPLATE_GROUP_NAME = var.wikijs_group_sync.template_group_name
+      PROTECTED_GROUPS    = join(",", var.wikijs_group_sync.protected_groups)
     }
   }
 

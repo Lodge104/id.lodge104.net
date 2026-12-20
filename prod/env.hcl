@@ -75,5 +75,7 @@ locals {
     secret_id           = "net-lodge104-thundyid-prod/idp/wikijs"
     schedule_expression = "rate(15 minutes)"
     template_group_name = "Group Manager"
+    # Groups configured by hand; the sync must never delete these.
+    protected_groups = ["admins"]
   }
 }

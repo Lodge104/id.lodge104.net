@@ -42,9 +42,10 @@ v1 of this repo (Zitadel on EKS) has been removed. It is still in git history
   they appear in Cognito after their first sign-in and the next sync run.
   The same groups are mirrored into docs.lodge104.net by a second scheduled
   Lambda (`_modules/cognito/lambda/sync_wikijs_groups.py`), which creates
-  Wiki.js groups and copies permissions/rules from the `Group Manager`
-  template. It never touches membership: the Wiki.js OIDC strategy maps the
-  `cognito:groups` claim at sign-in.
+  Wiki.js groups and copies permissions/rules from the configured template
+  (defaults to `Group Manager`). New groups are created and sync-managed
+  groups are refreshed when the template changes; protected groups (e.g.
+  `admins`, configured in `prod/env.hcl`) are never modified or deleted.
 - **Domains**: the custom domain plus a Route53 alias `A` record in the
   `lodge104.net` zone. Prod also keeps its Cognito prefix domain. Prod reuses
   the existing `lodge104.net`/`*.lodge104.net` ACM cert. Dev creates a
@@ -211,8 +212,8 @@ every 15 minutes) mirrors the Cognito groups into docs.lodge104.net by name.
 It only manages **groups, never membership** — the Wiki.js OIDC strategy maps
 the `cognito:groups` claim at sign-in and `unassignMissingGroups` removes
 users. New groups copy permissions and page rules from the `Group Manager`
-template, and only groups created by the sync are deleted when they disappear
-from Cognito.
+template; sync-managed groups are refreshed when the template changes, while
+protected groups (e.g. `admins`) are never modified or deleted.
 
 Create a Wiki.js API key (Administration → API Access) bound to a group with
 `list:groups`, `read:groups`, `write:groups`, and `manage:groups`, then store
