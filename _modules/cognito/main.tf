@@ -530,6 +530,23 @@ resource "aws_route53_record" "custom_domain" {
   }
 }
 
+# Cognito's CloudFront distribution serves the same content over IPv6 (it
+# publishes AAAA records), so mirror the alias as AAAA. This only affects DNS:
+# clients choose IPv6 when available and fall back to the A record otherwise.
+resource "aws_route53_record" "custom_domain_ipv6" {
+  count = var.enable_ipv6 ? 1 : 0
+
+  zone_id = data.aws_route53_zone.parent.zone_id
+  name    = var.custom_domain
+  type    = "AAAA"
+
+  alias {
+    name                   = aws_cognito_user_pool_domain.custom.cloudfront_distribution
+    zone_id                = aws_cognito_user_pool_domain.custom.cloudfront_distribution_zone_id
+    evaluate_target_health = false
+  }
+}
+
 # -----------------------------------------------------------------------------
 # Slack usergroup -> Cognito group sync (scheduled Lambda, one-way)
 # -----------------------------------------------------------------------------

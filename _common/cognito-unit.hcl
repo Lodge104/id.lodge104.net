@@ -51,6 +51,7 @@ inputs = {
 
   parent_zone_name = local.project_vars.parent_zone
   custom_domain    = local.custom_domain
+  enable_ipv6      = true
   certificate_arn  = local.env_vars.certificate_arn
   domain_prefix    = local.env_vars.domain_prefix
 

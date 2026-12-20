@@ -224,6 +224,12 @@ variable "custom_domain" {
   type        = string
 }
 
+variable "enable_ipv6" {
+  description = "Publish an AAAA alias for the custom domain (Cognito's CloudFront distribution supports IPv6)."
+  type        = bool
+  default     = true
+}
+
 variable "certificate_arn" {
   description = "Existing us-east-1 ACM certificate ARN for the custom domain. When null, the module creates and DNS-validates one."
   type        = string
