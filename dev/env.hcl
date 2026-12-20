@@ -11,6 +11,9 @@ locals {
   sms_configuration = null
   domain_prefix     = null
 
+  # Dev's pool is Terraform-managed and has no customer-managed KMS key.
+  user_pool_kms_key_arn = null
+
   tags = {}
 
   # Dev is disposable: delete the Slack credentials secret immediately on destroy.

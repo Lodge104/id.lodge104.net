@@ -203,4 +203,8 @@ New environments need the secret created first:
 These are deliberately left outside this repo: the KMS key the prod pool
 uses (`alias/lodge104_thundyid`), the SES identity and configuration set,
 the `lodge104.net` hosted zone, and the shared ACM certificate. They are
-shared or account-level resources that are only referenced here.
+shared or account-level resources that are only referenced here. The prod
+KMS key ARN is passed as `user_pool_kms_key_arn` in `prod/env.hcl` so the
+pre token generation Lambda can `kms:Decrypt` user attributes when caching
+`custom:slack_handle`; the key policy delegates to IAM, so no key-policy
+change is needed.

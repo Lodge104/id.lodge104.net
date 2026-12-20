@@ -19,6 +19,11 @@ locals {
   }
   domain_prefix = "us-east-16cppjtbg3"
 
+  # The existing prod pool encrypts with this customer-managed multi-region
+  # KMS key; the pre token generation Lambda needs kms:Decrypt on it to write
+  # the cached custom:slack_handle attribute.
+  user_pool_kms_key_arn = "arn:aws:kms:us-east-1:423971488961:key/mrk-f9780160316b4c1ea9b4d1c6301de323"
+
   tags = {
     AmazonConnectEnabled = "True"
   }

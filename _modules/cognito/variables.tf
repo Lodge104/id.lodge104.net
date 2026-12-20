@@ -123,6 +123,17 @@ variable "tags" {
   default = {}
 }
 
+variable "user_pool_kms_key_arn" {
+  description = <<-EOT
+    KMS key ARN used by the user pool (only for existing pools managed outside
+    this module, e.g. prod). The pre token generation Lambda needs
+    kms:Decrypt to write the cached custom:slack_handle attribute. Leave null
+    for Terraform-managed pools (no explicit key policy is required there).
+  EOT
+  type        = string
+  default     = null
+}
+
 variable "groups" {
   description = <<-EOT
     Cognito user pool groups keyed by a stable identifier. Members of any group

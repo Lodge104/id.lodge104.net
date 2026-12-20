@@ -317,6 +317,11 @@ resource "aws_iam_role_policy" "pre_token_generation" {
         Action   = "cognito-idp:AdminUpdateUserAttributes"
         Resource = var.existing_user_pool_id != null ? "arn:aws:cognito-idp:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:userpool/${var.existing_user_pool_id}" : "arn:aws:cognito-idp:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:userpool/*"
       },
+      {
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"]
+        Resource = var.user_pool_kms_key_arn != null ? var.user_pool_kms_key_arn : "arn:aws:kms:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:key/*"
+      },
     ]
   })
 }

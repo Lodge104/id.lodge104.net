@@ -45,6 +45,7 @@ inputs = {
   secret_recovery_window_in_days = local.env_vars.secret_recovery_window_in_days
 
   sms_configuration = local.env_vars.sms_configuration
+  user_pool_kms_key_arn = local.env_vars.user_pool_kms_key_arn
 
   parent_zone_name = local.project_vars.parent_zone
   custom_domain    = local.custom_domain
