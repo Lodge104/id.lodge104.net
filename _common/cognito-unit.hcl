@@ -41,6 +41,7 @@ inputs = {
   schema                       = local.common.schema
   email_configuration          = local.common.email_configuration
   slack                        = local.common.slack
+  slack_group_sync             = local.env_vars.slack_group_sync
 
   secret_recovery_window_in_days = local.env_vars.secret_recovery_window_in_days
 

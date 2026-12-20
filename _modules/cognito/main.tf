@@ -543,3 +543,129 @@ resource "aws_route53_record" "custom_domain" {
     evaluate_target_health = false
   }
 }
+
+# -----------------------------------------------------------------------------
+# Slack usergroup -> Cognito group sync (scheduled Lambda, one-way)
+# -----------------------------------------------------------------------------
+# Slack usergroups are the source of truth. Each usergroup becomes a Cognito
+# group named by its handle, and membership is only applied to users who have
+# already signed in to the pool (matched by Slack user ID). The Lambda owns
+# only groups carrying its description marker; groups managed by Terraform
+# (e.g. `docs`) or created by hand are left untouched.
+locals {
+  slack_group_sync_enabled = var.slack != null && var.slack_group_sync != null
+}
+
+data "archive_file" "sync_slack_groups" {
+  count = local.slack_group_sync_enabled ? 1 : 0
+
+  type        = "zip"
+  source_file = "${path.module}/lambda/sync_slack_groups.py"
+  output_path = "${path.module}/lambda/sync_slack_groups.zip"
+}
+
+resource "aws_iam_role" "sync_slack_groups" {
+  count = local.slack_group_sync_enabled ? 1 : 0
+
+  name = "${var.name_prefix}-cognito-sync-slack-groups"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy_attachment" "sync_slack_groups_logs" {
+  count = local.slack_group_sync_enabled ? 1 : 0
+
+  role       = aws_iam_role.sync_slack_groups[0].name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+resource "aws_iam_role_policy" "sync_slack_groups" {
+  count = local.slack_group_sync_enabled ? 1 : 0
+
+  name = "slack-group-sync"
+  role = aws_iam_role.sync_slack_groups[0].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "secretsmanager:GetSecretValue"
+        Resource = aws_secretsmanager_secret.slack_bot[0].arn
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "cognito-idp:ListGroups",
+          "cognito-idp:ListUsers",
+          "cognito-idp:ListUsersInGroup",
+          "cognito-idp:CreateGroup",
+          "cognito-idp:DeleteGroup",
+          "cognito-idp:AdminAddUserToGroup",
+          "cognito-idp:AdminRemoveUserFromGroup",
+        ]
+        Resource = var.existing_user_pool_id != null ? "arn:aws:cognito-idp:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:userpool/${var.existing_user_pool_id}" : "arn:aws:cognito-idp:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:userpool/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"]
+        Resource = var.user_pool_kms_key_arn != null ? var.user_pool_kms_key_arn : "arn:aws:kms:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:key/*"
+      },
+    ]
+  })
+}
+
+resource "aws_lambda_function" "sync_slack_groups" {
+  count = local.slack_group_sync_enabled ? 1 : 0
+
+  function_name    = "${var.name_prefix}-cognito-sync-slack-groups"
+  role             = aws_iam_role.sync_slack_groups[0].arn
+  handler          = "sync_slack_groups.handler"
+  runtime          = "python3.12"
+  filename         = data.archive_file.sync_slack_groups[0].output_path
+  source_code_hash = data.archive_file.sync_slack_groups[0].output_base64sha256
+  timeout          = 60
+  tags             = var.tags
+
+  environment {
+    variables = {
+      SLACK_BOT_SECRET_ID = aws_secretsmanager_secret.slack_bot[0].name
+      USER_POOL_ID        = local.user_pool_id
+    }
+  }
+
+  depends_on = [aws_iam_role_policy_attachment.sync_slack_groups_logs]
+}
+
+resource "aws_cloudwatch_event_rule" "sync_slack_groups" {
+  count = local.slack_group_sync_enabled ? 1 : 0
+
+  name                = "${var.name_prefix}-sync-slack-groups"
+  description         = "One-way sync of Slack usergroups into Cognito groups"
+  schedule_expression = var.slack_group_sync.schedule_expression
+  tags                = var.tags
+}
+
+resource "aws_cloudwatch_event_target" "sync_slack_groups" {
+  count = local.slack_group_sync_enabled ? 1 : 0
+
+  rule      = aws_cloudwatch_event_rule.sync_slack_groups[0].name
+  target_id = "sync-slack-groups"
+  arn       = aws_lambda_function.sync_slack_groups[0].arn
+}
+
+resource "aws_lambda_permission" "sync_slack_groups" {
+  count = local.slack_group_sync_enabled ? 1 : 0
+
+  statement_id  = "AllowEventBridgeInvoke"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.sync_slack_groups[0].function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.sync_slack_groups[0].arn
+}

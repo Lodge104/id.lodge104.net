@@ -134,6 +134,19 @@ variable "user_pool_kms_key_arn" {
   default     = null
 }
 
+variable "slack_group_sync" {
+  description = <<-EOT
+    One-way sync of Slack usergroups into Cognito user pool groups. Each
+    usergroup becomes a Cognito group named by its handle. Membership is only
+    applied to users who already exist in the pool (matched by Slack user ID);
+    new users are picked up on later runs. Null disables the sync.
+  EOT
+  type = object({
+    schedule_expression = optional(string, "rate(15 minutes)")
+  })
+  default = null
+}
+
 variable "groups" {
   description = <<-EOT
     Cognito user pool groups keyed by a stable identifier. Members of any group

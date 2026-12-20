@@ -29,17 +29,27 @@ v1 of this repo (Zitadel on EKS) has been removed. It is still in git history
   Support's branding settings live in `_common/branding/lodge104.json` and the
   others use Cognito-provided branding. `Documentation` is the docs.lodge104.net
   Wiki.js app.
-- **User pool groups** (`docs`): group membership is emitted automatically as
-  the `cognito:groups` claim in ID tokens, so the docs app can authorize on it
-  without a token-generation Lambda. Membership is managed per user, outside
-  Terraform:
+- **User pool groups**: group membership is emitted automatically as the
+  `cognito:groups` claim in ID tokens, so apps can authorize on it without a
+  token-generation Lambda. There are two sources of groups:
+  - Terraform-managed groups from `<env>/env.hcl` (e.g. `docs`), with
+    membership assigned per user:
 
-  ```sh
-  aws cognito-idp admin-add-user-to-group \
-    --user-pool-id us-east-1_6cpPJtBG3 \
-    --group-name docs \
-    --username <username>
-  ```
+    ```sh
+    aws cognito-idp admin-add-user-to-group \
+      --user-pool-id us-east-1_6cpPJtBG3 \
+      --group-name docs \
+      --username <username>
+    ```
+  - A scheduled one-way sync (`_modules/cognito/lambda/sync_slack_groups.py`,
+    default every 15 minutes) of **Slack usergroups**. Each usergroup becomes
+    a Cognito group named by its handle, and its members are added once they
+    exist in the pool (matched by Slack user ID). Users are removed when they
+    leave the usergroup, and groups are deleted when the usergroup disappears.
+    The sync only manages groups it created (description
+    `Managed by Slack usergroup sync - do not edit`), so Terraform-managed and
+    hand-made groups are untouched. It needs the `usergroups:read` scope on
+    the bot token in addition to `users:read`.
 - **Domains**: the custom domain plus a Route53 alias `A` record in the
   `lodge104.net` zone. Prod also keeps its Cognito prefix domain. Prod reuses
   the existing `lodge104.net`/`*.lodge104.net` ACM cert. Dev creates a
@@ -92,8 +102,18 @@ stored in HCL, and Terraform doesn't manage the secret version.
 
 A second secret, `net-lodge104-thundyid-<env>/idp/slack-bot`, holds the Slack
 **bot token** used to look up each user's @handle (Slack's OIDC userInfo does
-not expose it). Create a Slack app bot token with the `users:read` scope and
-store it as `{"bot_token": "xoxb-..."}`:
+not expose it) and to sync usergroups. Create a Slack app bot token with the
+`users:read` and `usergroups:read` scopes and store it as
+`{"bot_token": "xoxb-..."}`:
+
+```sh
+aws secretsmanager put-secret-value \
+  --secret-id net-lodge104-thundyid-prod/idp/slack \
+  --secret-string file://slack.json
+aws secretsmanager put-secret-value \
+  --secret-id net-lodge104-thundyid-prod/idp/slack-bot \
+  --secret-string file://slack-bot.json
+```
 
 ```sh
 aws secretsmanager put-secret-value \

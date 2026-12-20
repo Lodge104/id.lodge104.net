@@ -69,4 +69,9 @@ locals {
       description = "Docs (docs.lodge104.net) readers"
     }
   }
+
+  # One-way sync of Slack usergroups into Cognito groups (every 15 minutes).
+  slack_group_sync = {
+    schedule_expression = "rate(15 minutes)"
+  }
 }
