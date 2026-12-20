@@ -655,3 +655,122 @@ resource "aws_lambda_permission" "sync_slack_groups" {
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.sync_slack_groups[0].arn
 }
+
+# -----------------------------------------------------------------------------
+# Cognito groups -> Wiki.js groups (scheduled Lambda, one-way)
+# -----------------------------------------------------------------------------
+# Mirrors every Cognito group (the Slack usergroups synced above) into Wiki.js
+# by name. Membership is intentionally not managed: the Wiki.js OIDC strategy
+# maps the `cognito:groups` claim onto these groups at sign-in. New groups copy
+# permissions and page rules from the template group; only groups carrying the
+# sync marker rule are ever deleted.
+locals {
+  wikijs_group_sync_enabled = var.wikijs_group_sync != null
+}
+
+data "archive_file" "sync_wikijs_groups" {
+  count = local.wikijs_group_sync_enabled ? 1 : 0
+
+  type        = "zip"
+  source_file = "${path.module}/lambda/sync_wikijs_groups.py"
+  output_path = "${path.module}/lambda/sync_wikijs_groups.zip"
+}
+
+resource "aws_iam_role" "sync_wikijs_groups" {
+  count = local.wikijs_group_sync_enabled ? 1 : 0
+
+  name = "${var.name_prefix}-cognito-sync-wikijs-groups"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy_attachment" "sync_wikijs_groups_logs" {
+  count = local.wikijs_group_sync_enabled ? 1 : 0
+
+  role       = aws_iam_role.sync_wikijs_groups[0].name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+resource "aws_iam_role_policy" "sync_wikijs_groups" {
+  count = local.wikijs_group_sync_enabled ? 1 : 0
+
+  name = "wikijs-group-sync"
+  role = aws_iam_role.sync_wikijs_groups[0].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "secretsmanager:GetSecretValue"
+        Resource = "arn:aws:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${var.wikijs_group_sync.secret_id}-*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "cognito-idp:ListGroups"
+        Resource = var.existing_user_pool_id != null ? "arn:aws:cognito-idp:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:userpool/${var.existing_user_pool_id}" : "arn:aws:cognito-idp:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:userpool/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"]
+        Resource = var.user_pool_kms_key_arn != null ? var.user_pool_kms_key_arn : "arn:aws:kms:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:key/*"
+      },
+    ]
+  })
+}
+
+resource "aws_lambda_function" "sync_wikijs_groups" {
+  count = local.wikijs_group_sync_enabled ? 1 : 0
+
+  function_name    = "${var.name_prefix}-cognito-sync-wikijs-groups"
+  role             = aws_iam_role.sync_wikijs_groups[0].arn
+  handler          = "sync_wikijs_groups.handler"
+  runtime          = "python3.12"
+  filename         = data.archive_file.sync_wikijs_groups[0].output_path
+  source_code_hash = data.archive_file.sync_wikijs_groups[0].output_base64sha256
+  timeout          = 60
+  tags             = var.tags
+
+  environment {
+    variables = {
+      WIKIJS_SECRET_ID    = var.wikijs_group_sync.secret_id
+      USER_POOL_ID        = local.user_pool_id
+      TEMPLATE_GROUP_NAME = var.wikijs_group_sync.template_group_name
+    }
+  }
+
+  depends_on = [aws_iam_role_policy_attachment.sync_wikijs_groups_logs]
+}
+
+resource "aws_cloudwatch_event_rule" "sync_wikijs_groups" {
+  count = local.wikijs_group_sync_enabled ? 1 : 0
+
+  name                = "${var.name_prefix}-sync-wikijs-groups"
+  description         = "One-way sync of Cognito groups into Wiki.js groups"
+  schedule_expression = var.wikijs_group_sync.schedule_expression
+  tags                = var.tags
+}
+
+resource "aws_cloudwatch_event_target" "sync_wikijs_groups" {
+  count = local.wikijs_group_sync_enabled ? 1 : 0
+
+  rule      = aws_cloudwatch_event_rule.sync_wikijs_groups[0].name
+  target_id = "sync-wikijs-groups"
+  arn       = aws_lambda_function.sync_wikijs_groups[0].arn
+}
+
+resource "aws_lambda_permission" "sync_wikijs_groups" {
+  count = local.wikijs_group_sync_enabled ? 1 : 0
+
+  statement_id  = "AllowEventBridgeInvoke"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.sync_wikijs_groups[0].function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.sync_wikijs_groups[0].arn
+}

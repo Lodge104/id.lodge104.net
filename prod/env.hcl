@@ -68,4 +68,12 @@ locals {
   slack_group_sync = {
     schedule_expression = "rate(15 minutes)"
   }
+
+  # One-way sync of the Cognito groups into Wiki.js (every 15 minutes). The
+  # API key lives in this secret; only groups are synced, not members.
+  wikijs_group_sync = {
+    secret_id           = "net-lodge104-thundyid-prod/idp/wikijs"
+    schedule_expression = "rate(15 minutes)"
+    template_group_name = "Group Manager"
+  }
 }

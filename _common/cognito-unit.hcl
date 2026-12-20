@@ -42,6 +42,7 @@ inputs = {
   email_configuration          = local.common.email_configuration
   slack                        = local.common.slack
   slack_group_sync             = local.env_vars.slack_group_sync
+  wikijs_group_sync            = try(local.env_vars.wikijs_group_sync, null)
 
   secret_recovery_window_in_days = local.env_vars.secret_recovery_window_in_days
 

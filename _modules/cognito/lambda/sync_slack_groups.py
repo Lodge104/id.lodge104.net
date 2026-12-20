@@ -37,10 +37,6 @@ _secrets = boto3.client("secretsmanager")
 _cognito = boto3.client("cognito-idp")
 _bot_token = None
 
-_secrets = boto3.client("secretsmanager")
-_cognito = boto3.client("cognito-idp")
-_bot_token = None
-
 
 def _get_bot_token():
     global _bot_token

@@ -40,6 +40,11 @@ v1 of this repo (Zitadel on EKS) has been removed. It is still in git history
   the docs app can authorize on it without a token-generation Lambda. To give
   someone access, add them to the relevant Slack usergroup (e.g. `@docs`);
   they appear in Cognito after their first sign-in and the next sync run.
+  The same groups are mirrored into docs.lodge104.net by a second scheduled
+  Lambda (`_modules/cognito/lambda/sync_wikijs_groups.py`), which creates
+  Wiki.js groups and copies permissions/rules from the `Group Manager`
+  template. It never touches membership: the Wiki.js OIDC strategy maps the
+  `cognito:groups` claim at sign-in.
 - **Domains**: the custom domain plus a Route53 alias `A` record in the
   `lodge104.net` zone. Prod also keeps its Cognito prefix domain. Prod reuses
   the existing `lodge104.net`/`*.lodge104.net` ACM cert. Dev creates a
@@ -95,15 +100,6 @@ A second secret, `net-lodge104-thundyid-<env>/idp/slack-bot`, holds the Slack
 not expose it) and to sync usergroups. Create a Slack app bot token with the
 `users:read` and `usergroups:read` scopes and store it as
 `{"bot_token": "xoxb-..."}`:
-
-```sh
-aws secretsmanager put-secret-value \
-  --secret-id net-lodge104-thundyid-prod/idp/slack \
-  --secret-string file://slack.json
-aws secretsmanager put-secret-value \
-  --secret-id net-lodge104-thundyid-prod/idp/slack-bot \
-  --secret-string file://slack-bot.json
-```
 
 ```sh
 aws secretsmanager put-secret-value \
@@ -207,6 +203,30 @@ Cognito never returns it on read.
 
 New environments need the secret created first:
 `terragrunt apply -target='aws_secretsmanager_secret.slack'`.
+
+## Wiki.js group sync
+
+A scheduled Lambda (`_modules/cognito/lambda/sync_wikijs_groups.py`, default
+every 15 minutes) mirrors the Cognito groups into docs.lodge104.net by name.
+It only manages **groups, never membership** — the Wiki.js OIDC strategy maps
+the `cognito:groups` claim at sign-in and `unassignMissingGroups` removes
+users. New groups copy permissions and page rules from the `Group Manager`
+template, and only groups created by the sync are deleted when they disappear
+from Cognito.
+
+Create a Wiki.js API key (Administration → API Access) bound to a group with
+`list:groups`, `read:groups`, `write:groups`, and `manage:groups`, then store
+it in the secret referenced by `prod/env.hcl`:
+
+```sh
+aws secretsmanager create-secret \
+  --name net-lodge104-thundyid-prod/idp/wikijs \
+  --description "Wiki.js API key for the Cognito group sync" \
+  --secret-string '{"api_url":"https://docs.lodge104.net","api_key":"<paste key here>"}'
+```
+
+If the secret already exists, use `put-secret-value` with the same JSON
+instead. In `prod/env.hcl`, `wikijs_group_sync.secret_id` points at it.
 
 ## Not managed here
 
