@@ -36,9 +36,12 @@ locals {
       supported_identity_providers = ["Slack"]
       branding_file                = "lodge104.json"
     }
-    documentation = {
+    # Wiki.js docs site: confidential client with a secret, authorization
+    # code flow. Uses Cognito-provided managed login branding.
+    docs = {
       name                         = "Documentation"
-      callback_urls                = ["https://docs.lodge104.net/login/807d12f1-1e16-432a-b76f-2547dbf16b6e/callback"]
+      generate_secret              = true
+      callback_urls                = ["https://docs.lodge104.net/_api/auth/8ba697f8-a909-423e-84cd-9c1bbb0b5cdc/callback"]
       logout_urls                  = ["https://docs.lodge104.net"]
       explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH"]
       supported_identity_providers = ["Slack"]
@@ -51,6 +54,14 @@ locals {
       callback_urls                = ["https://lodge104.net/wp-admin/admin-ajax.php?action=openid-connect-authorize"]
       explicit_auth_flows          = ["ALLOW_REFRESH_TOKEN_AUTH"]
       supported_identity_providers = ["Slack"]
+    }
+  }
+
+  # Group membership is exposed to apps as the `cognito:groups` ID-token claim.
+  groups = {
+    docs = {
+      name        = "docs"
+      description = "Docs (docs.lodge104.net) readers"
     }
   }
 }

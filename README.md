@@ -21,12 +21,25 @@ v1 of this repo (Zitadel on EKS) has been removed. It is still in git history
   and `schema` is ignored after creation because Cognito schema is immutable.
 - **SMS**: prod reuses the existing `service-cognito-sms` role. Dev gets its
   own IAM role.
-- **Slack-only sign-in**: the `Lodge104` and `Documentation` clients accept
-  Slack (OIDC) only. Local Cognito sign-in flows are disabled; refresh-token
-  auth remains enabled for federated sessions.
-- **App clients** (`Lodge104`, `Documentation`). Each client has its own
-  managed-login branding. Lodge104's branding settings live in
-  `_common/branding/lodge104.json`.
+- **Slack-only sign-in**: the `Support`, `Documentation`, and `WordPress`
+  clients accept Slack (OIDC) only. Local Cognito sign-in flows are disabled;
+  refresh-token auth remains enabled for federated sessions.
+- **App clients** (`Support`, `Documentation`, `WordPress` in prod; `Support`
+  and `Documentation` in dev). Each client has its own managed-login branding;
+  Support's branding settings live in `_common/branding/lodge104.json` and the
+  others use Cognito-provided branding. `Documentation` is the docs.lodge104.net
+  Wiki.js app.
+- **User pool groups** (`docs`): group membership is emitted automatically as
+  the `cognito:groups` claim in ID tokens, so the docs app can authorize on it
+  without a token-generation Lambda. Membership is managed per user, outside
+  Terraform:
+
+  ```sh
+  aws cognito-idp admin-add-user-to-group \
+    --user-pool-id us-east-1_6cpPJtBG3 \
+    --group-name docs \
+    --username <username>
+  ```
 - **Domains**: the custom domain plus a Route53 alias `A` record in the
   `lodge104.net` zone. Prod also keeps its Cognito prefix domain. Prod reuses
   the existing `lodge104.net`/`*.lodge104.net` ACM cert. Dev creates a
@@ -77,10 +90,18 @@ stored in HCL, and Terraform doesn't manage the secret version.
 | --------------------------------------- | ---------------------------------------------------- |
 | `net-lodge104-thundyid-<env>/idp/slack` | JSON: `{"client_id": "...", "client_secret": "..."}` |
 
+A second secret, `net-lodge104-thundyid-<env>/idp/slack-bot`, holds the Slack
+**bot token** used to look up each user's @handle (Slack's OIDC userInfo does
+not expose it). Create a Slack app bot token with the `users:read` scope and
+store it as `{"bot_token": "xoxb-..."}`:
+
 ```sh
 aws secretsmanager put-secret-value \
   --secret-id net-lodge104-thundyid-prod/idp/slack \
   --secret-string file://slack.json
+aws secretsmanager put-secret-value \
+  --secret-id net-lodge104-thundyid-prod/idp/slack-bot \
+  --secret-string file://slack-bot.json
 ```
 
 In the Slack app (api.slack.com/apps), enable **Sign in with Slack** and add
@@ -109,14 +130,54 @@ Limits to know about:
   already exist in the pool are not re-checked.
 - Admin-created local users are not subject to it.
 - Cognito pool schemas can't be changed after creation, and this module ignores
-  schema changes. Dev gets `custom:slack_team_id` on creation. For the existing
-  prod pool, add it once (additive and permanent) before applying:
+  schema changes. Dev gets `custom:slack_team_id` and `custom:slack_handle` on
+  creation. For the existing prod pool, add them once (additive and permanent)
+  before applying:
 
   ```sh
   aws cognito-idp add-custom-attributes \
     --user-pool-id us-east-1_6cpPJtBG3 \
     --custom-attributes Name=slack_team_id,AttributeDataType=String,Mutable=true,StringAttributeConstraints={MinLength=1,MaxLength=32}
+  aws cognito-idp add-custom-attributes \
+    --user-pool-id us-east-1_6cpPJtBG3 \
+    --custom-attributes Name=slack_handle,AttributeDataType=String,Mutable=true,StringAttributeConstraints={MinLength=1,MaxLength=64}
   ```
+
+### Slack handle claim
+
+Slack's OIDC userInfo doesn't expose the user's @handle, so a pre token
+generation Lambda (`_modules/cognito/lambda/pre_token_generation.py`) calls
+Slack's `users.info` with the bot token, caches the handle on the user as
+`custom:slack_handle`, and adds it to ID tokens as the `slack_handle` claim
+(alongside `slack_user_id`, the Slack `U...` ID). The handle is refreshed on
+every sign-in; if Slack is unreachable or the bot token isn't set yet, the
+last cached value is used and sign-in is not blocked.
+
+For prod, the pool is not Terraform-managed, so both triggers are attached
+out-of-band. The module wires them for Terraform-managed pools (dev). Export
+the pool, add `LambdaConfig`, and update from that file (a bare
+`update-user-pool --lambda-config` resets unspecified settings to defaults):
+
+```sh
+aws cognito-idp describe-user-pool --user-pool-id us-east-1_6cpPJtBG3 > pool.json
+python3 - <<'EOF'
+import json
+p = json.load(open("pool.json"))["UserPool"]
+keep = ["Policies", "DeletionProtection", "AutoVerifiedAttributes",
+        "VerificationMessageTemplate", "UserAttributeUpdateSettings",
+        "MfaConfiguration", "DeviceConfiguration", "EmailConfiguration",
+        "SmsConfiguration", "AdminCreateUserConfig",
+        "AccountRecoverySetting", "UserPoolTier", "KeyConfiguration"]
+out = {k: p[k] for k in keep if k in p}
+out["UserPoolId"] = "us-east-1_6cpPJtBG3"
+out["LambdaConfig"] = {
+    "PreSignUp": "arn:aws:lambda:us-east-1:423971488961:function:net-lodge104-thundyid-prod-cognito-pre-sign-up",
+    "PreTokenGeneration": "arn:aws:lambda:us-east-1:423971488961:function:net-lodge104-thundyid-prod-cognito-pre-token-generation",
+}
+json.dump(out, open("update-pool.json", "w"), default=str)
+EOF
+aws cognito-idp update-user-pool --cli-input-json file://update-pool.json
+```
 
 ### PKCE
 

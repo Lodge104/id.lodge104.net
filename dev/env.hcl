@@ -33,4 +33,12 @@ locals {
       supported_identity_providers = ["Slack"]
     }
   }
+
+  # Group membership is exposed to apps as the `cognito:groups` ID-token claim.
+  groups = {
+    docs = {
+      name        = "docs"
+      description = "Docs (docs.lodge104.net) readers"
+    }
+  }
 }

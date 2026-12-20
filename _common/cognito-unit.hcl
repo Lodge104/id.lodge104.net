@@ -52,4 +52,5 @@ inputs = {
   domain_prefix    = local.env_vars.domain_prefix
 
   clients = local.clients
+  groups  = local.env_vars.groups
 }

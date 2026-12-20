@@ -18,16 +18,6 @@ generate "imports" {
   if_exists = "overwrite_terragrunt"
   contents  = <<-EOF
     import {
-      to = aws_cognito_user_pool_client.this["documentation"]
-      id = "us-east-1_6cpPJtBG3/5p9rh5035ijpljdcpgcd5bbvv0"
-    }
-
-    import {
-      to = aws_cognito_managed_login_branding.this["documentation"]
-      id = "us-east-1_6cpPJtBG3,17dd8d8d-9d9c-4647-bbdc-03357498280a"
-    }
-
-    import {
       to = aws_cognito_user_pool_domain.prefix[0]
       id = "us-east-16cppjtbg3"
     }

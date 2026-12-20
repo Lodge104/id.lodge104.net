@@ -151,7 +151,8 @@ resource "aws_cognito_user_pool" "this" {
   dynamic "lambda_config" {
     for_each = var.slack == null ? [] : [1]
     content {
-      pre_sign_up = aws_lambda_function.pre_sign_up[0].arn
+      pre_sign_up          = aws_lambda_function.pre_sign_up[0].arn
+      pre_token_generation = aws_lambda_function.pre_token_generation[0].arn
     }
   }
 
@@ -251,8 +252,105 @@ resource "aws_lambda_permission" "cognito_pre_sign_up" {
 }
 
 # -----------------------------------------------------------------------------
-# Federated sign-in: Slack ("Sign in with Slack", OpenID Connect)
+# Slack handle claim: pre token generation Lambda
 # -----------------------------------------------------------------------------
+# Slack's OIDC userInfo doesn't expose the @handle, so the Lambda reads it from
+# the Slack Web API (users.info), caches it as custom:slack_handle, and adds it
+# to ID tokens as the `slack_handle` claim. The bot token is a separate secret
+# (xoxb-..., users:read) from the OIDC client credentials.
+data "archive_file" "pre_token_generation" {
+  count = var.slack == null ? 0 : 1
+
+  type        = "zip"
+  source_file = "${path.module}/lambda/pre_token_generation.py"
+  output_path = "${path.module}/lambda/pre_token_generation.zip"
+}
+
+# The Lambda tolerates a missing value: it falls back to the cached handle, so
+# plan/apply doesn't require the secret to be populated first.
+resource "aws_secretsmanager_secret" "slack_bot" {
+  count = var.slack == null ? 0 : 1
+
+  name                    = "${var.name_prefix}/idp/slack-bot"
+  description             = "Slack bot token for handle lookup. JSON: {\"bot_token\":\"xoxb-...\"}"
+  recovery_window_in_days = var.secret_recovery_window_in_days
+  tags                    = var.tags
+}
+
+resource "aws_iam_role" "pre_token_generation" {
+  count = var.slack == null ? 0 : 1
+
+  name = "${var.name_prefix}-cognito-pre-token-generation"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy_attachment" "pre_token_generation_logs" {
+  count = var.slack == null ? 0 : 1
+
+  role       = aws_iam_role.pre_token_generation[0].name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+resource "aws_iam_role_policy" "pre_token_generation" {
+  count = var.slack == null ? 0 : 1
+
+  name = "slack-handle-claims"
+  role = aws_iam_role.pre_token_generation[0].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "secretsmanager:GetSecretValue"
+        Resource = aws_secretsmanager_secret.slack_bot[0].arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = "cognito-idp:AdminUpdateUserAttributes"
+        Resource = var.existing_user_pool_id != null ? "arn:aws:cognito-idp:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:userpool/${var.existing_user_pool_id}" : "arn:aws:cognito-idp:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:userpool/*"
+      },
+    ]
+  })
+}
+
+resource "aws_lambda_function" "pre_token_generation" {
+  count = var.slack == null ? 0 : 1
+
+  function_name    = "${var.name_prefix}-cognito-pre-token-generation"
+  role             = aws_iam_role.pre_token_generation[0].arn
+  handler          = "pre_token_generation.handler"
+  runtime          = "python3.12"
+  filename         = data.archive_file.pre_token_generation[0].output_path
+  source_code_hash = data.archive_file.pre_token_generation[0].output_base64sha256
+  timeout          = 5
+  tags             = var.tags
+
+  environment {
+    variables = {
+      SLACK_BOT_SECRET_ID = aws_secretsmanager_secret.slack_bot[0].name
+    }
+  }
+
+  depends_on = [aws_iam_role_policy_attachment.pre_token_generation_logs]
+}
+
+resource "aws_lambda_permission" "cognito_pre_token_generation" {
+  count = var.slack == null ? 0 : 1
+
+  statement_id  = "AllowCognitoInvoke"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.pre_token_generation[0].function_name
+  principal     = "cognito-idp.amazonaws.com"
+  source_arn    = local.user_pool_arn
+}
 # Empty container only -- the Slack app's credentials are entered manually
 # (console/CLI) so they never live in HCL. Terraform does not manage the secret
 # version. Expected value: JSON {"client_id":"...","client_secret":"..."}
@@ -309,6 +407,20 @@ resource "aws_cognito_identity_provider" "slack" {
   lifecycle {
     ignore_changes = [provider_details["client_secret"]]
   }
+}
+
+# -----------------------------------------------------------------------------
+# User pool groups
+# -----------------------------------------------------------------------------
+# Group membership is emitted automatically as the `cognito:groups` claim in
+# ID tokens, so no pre token generation Lambda is needed.
+resource "aws_cognito_user_group" "this" {
+  for_each = var.groups
+
+  user_pool_id = local.user_pool_id
+  name         = each.value.name
+  description  = each.value.description
+  precedence   = each.value.precedence
 }
 
 # -----------------------------------------------------------------------------

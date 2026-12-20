@@ -34,8 +34,10 @@ locals {
 
   # Standard attributes are implicit; the required email attribute matches the
   # live pool. slack_team_id (custom:slack_team_id) holds the Slack workspace ID
-  # for the sign-in restriction; custom attributes can be added but never
-  # changed or removed.
+  # for the sign-in restriction, and slack_handle (custom:slack_handle) caches
+  # the user's Slack @handle for the `slack_handle` claim (see the pre token
+  # generation Lambda). Custom attributes can be added but never changed or
+  # removed.
   schema = [
     {
       name                = "email"
@@ -50,6 +52,13 @@ locals {
       mutable             = true
       string_min_length   = "1"
       string_max_length   = "32"
+    },
+    {
+      name                = "slack_handle"
+      attribute_data_type = "String"
+      mutable             = true
+      string_min_length   = "1"
+      string_max_length   = "64"
     },
   ]
 
