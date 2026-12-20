@@ -46,10 +46,11 @@ v1 of this repo (Zitadel on EKS) has been removed. It is still in git history
   (defaults to `Group Manager`). New groups are created and sync-managed
   groups are refreshed when the template changes; protected groups (e.g.
   `admins`, configured in `prod/env.hcl`) are never modified or deleted.
-- **Domains**: the custom domain plus a Route53 alias `A` record in the
-  `lodge104.net` zone. Prod also keeps its Cognito prefix domain. Prod reuses
-  the existing `lodge104.net`/`*.lodge104.net` ACM cert. Dev creates a
-  DNS-validated cert for `dev.id.lodge104.net`.
+- **Domains**: the custom domain plus Route53 alias `A` and `AAAA` records in
+  the `lodge104.net` zone (the `AAAA` alias is controlled by `enable_ipv6`).
+  Prod also keeps its Cognito prefix domain. Prod reuses the existing
+  `lodge104.net`/`*.lodge104.net` ACM cert. Dev creates a DNS-validated cert
+  for `dev.id.lodge104.net`.
 
 ## Layout
 
